@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Attack 25</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "Comic Sans MS", "Comic Sans", "Comic Neue", "Chalkboard SE", cursive; overflow: hidden; }
+.container {
+  position: relative; width: 100vw; height: 100vh; overflow: hidden;
+  display: grid; grid-template-columns: 25vw 50vw 25vw;
+  grid-template-rows: 10vh 80vh 10vh; background: #777;
+  background-size: 100% 100%; background-position: center; background-repeat: no-repeat;
+}
+.quizNavigation { grid-column: 1 / 4; display: flex; justify-content: center; align-items: center; }
+.showQuestion {
+  width: min(52vw, 620px); height: 6vh; min-height: 38px; border: 2px solid #222;
+  border-radius: 16px; background: #eee; box-shadow: 0 0 4px 2px #222;
+  font: inherit; font-size: clamp(18px, 3.3vh, 34px); cursor: pointer;
+}
+.showQuestion:hover, .controlButton:hover { transform: scale(1.035); }
+.showQuestion.attackReady { background: #b58ad5; }
+.leftSide, .rightSide { height: 80vh; display: grid; grid-template-rows: 1fr 1fr; }
+.leftSide { padding-left: 1vw; padding-right: .65vw; }
+.rightSide { padding-left: .65vw; padding-right: 1vw; }
+.teamPanel {
+  min-height: 0; display: grid; grid-template-rows: 20vh 20vh; cursor: pointer;
+  position: relative; overflow: hidden; border: 4px solid; border-radius: 12px;
+  isolation: isolate; transition: box-shadow .2s ease, border-color .2s ease, transform .2s ease;
+}
+.teamPanel::after {
+  content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  opacity: 0; border-radius: 8px; transition: opacity .2s ease;
+}
+.teamPanel:hover { transform: scale(1.012); z-index: 3; }
+.teamPanel.fire { border-color: #ff6a21; box-shadow: inset 0 0 0 1px #ffd06a; }
+.teamPanel.water { border-color: #45c8ff; box-shadow: inset 0 0 0 1px #d9f8ff; }
+.teamPanel.grass { border-color: #35a94b; box-shadow: inset 0 0 0 1px #c5ff9b; }
+.teamPanel.electricity { border-color: #ffdc32; box-shadow: inset 0 0 0 1px #fff6a6; }
+.teamPanel.fire:hover { animation: fireBorder .55s ease-in-out infinite alternate; box-shadow: 0 0 18px #ff5a1f, inset 0 0 20px rgba(255,80,0,.4); }
+.teamPanel.fire:hover::after { opacity: 1; background: linear-gradient(0deg, rgba(255,70,0,.32), transparent 65%); animation: fireGlow .55s ease-in-out infinite alternate; }
+.teamPanel.water:hover { box-shadow: 0 0 18px #35caff, inset 0 0 18px rgba(50,190,255,.35); }
+.teamPanel.water:hover::after { opacity: 1; background: radial-gradient(circle at 18% 76%, rgba(255,255,255,.9) 0 4px, rgba(170,245,255,.55) 5px, transparent 9px), radial-gradient(circle at 72% 54%, rgba(255,255,255,.78) 0 4px, rgba(120,225,255,.5) 5px, transparent 10px), radial-gradient(circle at 48% 28%, rgba(255,255,255,.55) 0 3px, transparent 8px), linear-gradient(135deg, rgba(90,215,255,.12), rgba(255,255,255,.3)); animation: waterShimmer 1.1s ease-in-out infinite alternate; }
+.teamPanel.grass:hover { box-shadow: 0 0 18px #58d65e, inset 0 0 18px rgba(50,180,60,.32); }
+.teamPanel.grass:hover::after { opacity: 1; background: linear-gradient(120deg, transparent 35%, rgba(180,255,130,.25) 50%, transparent 65%); animation: grassSweep 1.2s ease-in-out infinite; }
+.teamPanel.electricity:hover { animation: electricFlicker .28s steps(2,end) infinite; box-shadow: 0 0 20px #ffe94a, inset 0 0 18px rgba(255,230,30,.45); }
+.teamPanel.electricity:hover::after { opacity: 1; background: linear-gradient(115deg, transparent 35%, rgba(255,255,180,.35) 50%, transparent 65%); }
+@keyframes fireBorder { from { border-color: #ff4b16; } to { border-color: #ffe16a; } }
+@keyframes fireGlow { from { opacity: .45; } to { opacity: 1; } }
+@keyframes waterShimmer { from { background-position: 0 0, 0 0, 0 0; } to { background-position: 12px -10px, -10px -16px, 0 0; } }
+@keyframes grassSweep { from { transform: translateX(-30%); } to { transform: translateX(30%); } }
+@keyframes electricFlicker { 0%,100% { filter: brightness(1); } 50% { filter: brightness(1.18); } }
+.teamInfo { display: grid; grid-template-rows: 5vh 15vh; text-align: center; }
+.teamTitle { font-size: clamp(16px, 2.5vh, 28px); display: grid; place-items: center; }
+.teamPoints { font-size: clamp(38px, 6vh, 72px); display: grid; place-items: center; }
+
+.monster {
+  height: 20vh; position: relative; overflow: hidden; isolation: isolate;
+  background-size: 100% 100%; background-position: center; background-repeat: no-repeat;
+}
+.monster .evolutionCurrent,
+.monster .evolutionNext {
+  position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%;
+  object-fit: fill; pointer-events: none;
+}
+.monster .evolutionCurrent { opacity: 1; }
+.monster .evolutionNext { opacity: 0; z-index: 3; }
+.monster.evolving .evolutionCurrent {
+  animation: evolutionCurrentFlicker 1.2s steps(1, end) forwards;
+}
+.monster.evolving .evolutionNext {
+  animation: evolutionNextFlicker 1.2s steps(1, end) forwards;
+}
+.monster.evolution-burst .evolutionCurrent { opacity: 0; animation: none; }
+.monster.evolution-burst .evolutionNext {
+  opacity: 1; animation: evolutionHold .7s linear forwards;
+}
+.monster.evolution-burst::before {
+  content: ""; position: absolute; z-index: 3; pointer-events: none;
+  inset: -18%; opacity: 0; border-radius: 50%;
+  animation: elementalBurst .7s ease-out forwards;
+}
+.teamPanel.fire .monster.evolution-burst::before {
+  background: radial-gradient(circle, #fffbd0 0 8%, #ffe34d 12%, #ff8a00 30%, rgba(255,35,0,.88) 48%, transparent 72%);
+  filter: drop-shadow(0 0 18px #ff5a00);
+}
+.teamPanel.electricity .monster.evolution-burst::before {
+  background: radial-gradient(circle, #fff 0 8%, #fff98a 15%, #ffe000 30%, rgba(255,190,0,.78) 48%, transparent 72%),
+              conic-gradient(from 20deg, transparent 0 8%, rgba(255,255,180,.9) 10% 12%, transparent 15% 28%, rgba(255,255,220,.9) 30% 32%, transparent 35% 58%, rgba(255,255,180,.9) 60% 62%, transparent 65%);
+  filter: drop-shadow(0 0 18px #fff000);
+}
+.teamPanel.water .monster.evolution-burst::before {
+  background: radial-gradient(circle, #fff 0 8%, #d8ffff 14%, #55dfff 30%, rgba(0,105,230,.82) 50%, transparent 74%);
+  filter: drop-shadow(0 0 18px #42dfff);
+}
+.teamPanel.grass .monster.evolution-burst::before {
+  background: radial-gradient(circle, #f4ffd7 0 8%, #c7ff72 15%, #55d94b 32%, rgba(0,110,45,.82) 50%, transparent 74%);
+  filter: drop-shadow(0 0 18px #70e85a);
+}
+@keyframes evolutionCurrentFlicker {
+  0%, 14%, 28%, 42%, 56%, 70%, 84% { opacity: 1; }
+  7%, 21%, 35%, 49%, 63%, 77%, 91%, 100% { opacity: 0; }
+}
+@keyframes evolutionNextFlicker {
+  0%, 14%, 28%, 42%, 56%, 70%, 84% { opacity: 0; }
+  7%, 21%, 35%, 49%, 63%, 77%, 91%, 100% { opacity: 1; }
+}
+@keyframes evolutionHold { from { opacity: 1; } to { opacity: 1; } }
+@keyframes elementalBurst {
+  0% { opacity: 0; transform: scale(.12) rotate(-18deg); }
+  18% { opacity: 1; transform: scale(1.02) rotate(8deg); }
+  55% { opacity: .95; transform: scale(1.22) rotate(-5deg); }
+  100% { opacity: 0; transform: scale(1.75) rotate(12deg); }
+}
+
+.teamPanel.selected { outline: 4px solid white; outline-offset: -5px; }
+.fire .teamInfo { background: darkred; } .fire .teamTitle { background: #9c1717; } .fire .teamPoints, .fire .monster { background-color: salmon; }
+.water .teamInfo { background: darkblue; } .water .teamTitle { background: #082e85; } .water .teamPoints, .water .monster { background-color: lightblue; }
+.grass .teamInfo { background: darkgreen; } .grass .teamTitle { background: #075b18; } .grass .teamPoints, .grass .monster { background-color: lightgreen; }
+.electricity .teamInfo { background: #b58b00; } .electricity .teamTitle { background: #d8a800; } .electricity .teamPoints, .electricity .monster { background-color: #ffffe0; }
+.mainGrid { width: 50vw; height: 80vh; justify-self: center; display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(5, 1fr); }
+.gridItem { border: 1px solid #222; min-width: 0; min-height: 0; background-size: 100% 100%; background-position: center; background-repeat: no-repeat; display: grid; place-items: center; overflow: hidden; font-size: clamp(30px, 6.5vh, 72px); font-weight: 800; transition: transform .15s ease; }
+.gridItem.available { cursor: pointer; background-color: rgba(230,230,230,.9); }
+.gridItem.available:hover { transform: scale(1.04); z-index: 1; }
+.gridItem.unavailable { border-color: transparent; }
+.gridItemId { color: #111; font-weight: 900; line-height: 1; text-shadow: 3px 3px white, -3px 3px white, 3px -3px white, -3px -3px white; }
+.controls { position: fixed; bottom: 2.5vh; display: flex; gap: 1vw; z-index: 5; }
+.controls.left { left: 3.5vw; } .controls.right { right: 3.5vw; }
+.controlButton { height: 5.5vh; min-height: 38px; min-width: 16vw; padding: 0 12px; border: 1px solid #222; border-radius: 14px; background: #fff; box-shadow: 0 0 4px 2px #222; font: inherit; font-size: clamp(16px, 2.2vh, 26px); cursor: pointer; }
+.controlButton:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+.questionNumber { min-width: 9vw; font-weight: bold; }
+.backdrop { position: fixed; inset: 0; z-index: 10; background: rgba(0,0,0,.6); display: grid; place-items: center; }
+.backdrop[hidden] { display: none; }
+.modal { width: 90vw; height: 90vh; border: 4px solid #111; border-radius: 16px; background: #ddd url('images/backgrounds/battleBackground.png') center / 100% 100% no-repeat; display: grid; grid-template-rows: 1fr 20vh; padding: 1vh 1vw; }
+.questionText { display: grid; place-items: center; text-align: center; padding: 2vw; margin: 0 0 1vh; border: 4px solid purple; border-radius: 22px; background: white; color: #111; font-size: clamp(26px, 7vh, 76px); }
+.answerArea { border: 4px solid #111; background: #111; padding: 1vh 1vw; }
+.answerReveal { width: 100%; height: 100%; display: grid; place-items: center; border: 0; border-radius: 10px; background: #2e5783; color: white; font: inherit; font-size: clamp(24px, 6vh, 64px); cursor: pointer; }
+.attackBanner {
+  position: fixed; z-index: 20; inset: 0; display: grid; place-items: center;
+  background: rgba(0,0,0,.78); cursor: pointer; animation: bannerFade .25s ease-out;
+}
+.attackBannerCard {
+  width: min(82vw, 1050px); height: min(72vh, 720px); min-height: 280px;
+  display: flex; flex-direction: column; justify-content: space-between; align-items: center;
+  padding: 3vh 3vw; border: 5px solid #f2d7ff; border-radius: 24px;
+  background: #4b0870 url('images/backgrounds/attackChance.gif') center / 100% 100% no-repeat;
+  box-shadow: 0 0 35px rgba(190,90,255,.8); text-align: center;
+}
+.attackBannerTitle {
+  color: white; font-size: clamp(40px, 10vw, 130px); font-weight: 900;
+  line-height: 1.05; text-shadow: 4px 4px #260039, 0 0 18px #fff;
+}
+.attackBannerContinue {
+  border: 3px solid white; border-radius: 14px; padding: .7em 1.5em;
+  background: rgba(25,0,45,.88); color: white; font: inherit;
+  font-size: clamp(18px, 3vh, 32px); font-weight: bold; cursor: pointer;
+  box-shadow: 0 0 12px rgba(255,255,255,.65);
+}
+.attackBannerContinue:hover { transform: scale(1.04); }
+@keyframes bannerFade { from { opacity: 0; } to { opacity: 1; } }
+.attackProjectile {
+  position: fixed; z-index: 30; left: 0; top: 0; pointer-events: none;
+  display: grid; place-items: center; font-size: 32px; line-height: 1;
+  animation: projectileFlight .72s cubic-bezier(.2,.75,.3,1) forwards;
+  filter: drop-shadow(0 0 7px rgba(255,255,255,.8));
+}
+.attackProjectile.fire { font-size: 36px; }
+.attackProjectile.grass { font-size: 32px; }
+.attackProjectile.electricity { font-size: 38px; }
+.attackProjectile.water {
+  width: 17px; height: 17px; border-radius: 50%; border: 2px solid #eaffff;
+  background: radial-gradient(circle at 32% 28%, white 0 2px, #8ceaff 3px, #1596e2 100%);
+  box-shadow: 0 0 9px #8ceaff, inset -2px -2px 4px rgba(0,50,130,.5);
+}
+@keyframes projectileFlight {
+  0% { opacity: .25; transform: translate(0,0) scale(.45) rotate(-15deg); }
+  18% { opacity: 1; } 82% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx),var(--dy)) scale(1.25) rotate(18deg); }
+}
+.gridItem.hitFlash { animation: targetHit .55s ease-out; }
+@keyframes targetHit { 0% { filter: brightness(2.2); outline: 5px solid white; } 100% { filter: brightness(1); outline: 0 solid transparent; } }
+@keyframes swoop { from { opacity: 0; transform: translateY(-35vh); } to { opacity: 1; transform: translateY(0); } }
+@media (max-width: 650px) { .container { grid-template-columns: 22vw 56vw 22vw; } .mainGrid { width: 56vw; } .teamTitle { font-size: 13px; } .controlButton { min-width: 20vw; } }
+
+.endGameOverlay {
+  position: fixed; inset: 0; z-index: 100; display: grid; place-items: center;
+  overflow: hidden; color: white; text-align: center;
+  background: var(--win-bg, #8b0000);
+  animation: winReveal .9s ease-out both;
+}
+.endGameOverlay[hidden] { display: none; }
+.endGameOverlay::before, .endGameOverlay::after {
+  content: ""; position: absolute; inset: -12%;
+  pointer-events: none;
+}
+.endGameOverlay.fireWin {
+  background: radial-gradient(ellipse at 50% 78%, #ffb000 0%, #e74700 34%, #8e0800 72%, #280000 100%);
+}
+.endGameOverlay.fireWin::before {
+  background:
+    radial-gradient(ellipse at 12% 100%, rgba(255,220,80,.95) 0 9%, transparent 34%),
+    radial-gradient(ellipse at 35% 105%, rgba(255,80,0,.9) 0 15%, transparent 42%),
+    radial-gradient(ellipse at 65% 105%, rgba(255,180,0,.9) 0 14%, transparent 42%),
+    radial-gradient(ellipse at 90% 100%, rgba(255,55,0,.9) 0 12%, transparent 40%);
+  filter: blur(9px); animation: victoryFlames .85s ease-in-out infinite alternate;
+}
+.endGameOverlay:not(.fireWin)::before {
+  background: radial-gradient(ellipse at 50% 100%, rgba(255,255,255,.22), transparent 65%);
+  animation: victoryPulse 1.5s ease-in-out infinite alternate;
+}
+.endGameContent {
+  position: relative; z-index: 2; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 2vh; width: 100%; height: 100%;
+  padding: 4vh 4vw;
+}
+.endGameTitle {
+  margin: 0; font-size: clamp(42px, 9vw, 120px); line-height: 1.05;
+  font-weight: 900; text-shadow: 4px 5px 0 rgba(0,0,0,.55), 0 0 24px rgba(255,255,255,.65);
+  animation: winTitle .8s cubic-bezier(.2,.8,.2,1) both;
+}
+.endGameMonster {
+  width: min(42vw, 48vh); height: min(42vw, 48vh); min-width: 180px; min-height: 180px;
+  background-position: center; background-size: contain; background-repeat: no-repeat;
+  filter: drop-shadow(0 12px 22px rgba(0,0,0,.55));
+  animation: monsterEntrance 1s .15s cubic-bezier(.2,.8,.2,1) both;
+}
+.endGameScore { font-size: clamp(24px, 4vw, 48px); font-weight: 900; text-shadow: 2px 3px #222; }
+@keyframes winReveal { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: scale(1); } }
+@keyframes victoryFlames { from { transform: translateY(2%) scaleX(.98); opacity: .75; } to { transform: translateY(-2%) scaleX(1.04); opacity: 1; } }
+@keyframes victoryPulse { from { opacity: .45; transform: scale(.98); } to { opacity: .9; transform: scale(1.03); } }
+@keyframes winTitle { from { opacity: 0; transform: translateY(-35px) scale(.85); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes monsterEntrance { from { opacity: 0; transform: translateY(35px) scale(.7); } to { opacity: 1; transform: translateY(0) scale(1); } }
+
+
+.endGameOverlay.tieWin {
+  background: linear-gradient(115deg, #a91f1f 0%, #a91f1f 25%, #0874bd 25%, #0874bd 50%, #27883b 50%, #27883b 75%, #d6a900 75%, #d6a900 100%);
+}
+.endGameOverlay.tieWin::before {
+  background: linear-gradient(115deg, rgba(0,0,0,.48), rgba(0,0,0,.7));
+}
+.tieContent {
+  position: relative; z-index: 2; width: 100%; height: 100%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2vh; padding: 3vh 3vw; box-sizing: border-box;
+}
+.tieTitle {
+  margin: 0; font-size: clamp(38px, 7vw, 88px); line-height: 1;
+  font-weight: 900; text-shadow: 4px 5px 0 rgba(0,0,0,.6), 0 0 20px rgba(255,255,255,.5);
+}
+.tieTeams {
+  width: min(1100px, 94vw); display: flex; flex-wrap: wrap; justify-content: center;
+  align-items: stretch; gap: 2vw;
+}
+.tieTeam {
+  flex: 1 1 220px; max-width: 360px; min-width: 180px; min-height: 300px;
+  box-sizing: border-box; border: 4px solid var(--team-accent);
+  border-radius: 22px; padding: 1.5vh 1.5vw; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 1vh;
+  background: linear-gradient(155deg, var(--team-wash), rgba(0,0,0,.72));
+  box-shadow: 0 10px 30px rgba(0,0,0,.42), inset 0 0 25px var(--team-wash);
+}
+.tieTeamName {
+  font-size: clamp(22px, 3vw, 36px); font-weight: 900;
+  text-shadow: 2px 3px 0 rgba(0,0,0,.65);
+}
+.tieMonster {
+  width: min(24vw, 28vh); height: min(24vw, 28vh); min-width: 130px; min-height: 130px;
+  background-position: center; background-size: contain; background-repeat: no-repeat;
+  filter: drop-shadow(0 8px 15px rgba(0,0,0,.65));
+  animation: monsterEntrance 1s .15s cubic-bezier(.2,.8,.2,1) both;
+}
+.tieScore { font-size: clamp(22px, 3vw, 34px); font-weight: 900; text-shadow: 2px 3px #222; }
+@media (max-width: 650px) {
+  .tieContent { gap: 1vh; padding: 2vh 2vw; }
+  .tieTeams { gap: 1vh; }
+  .tieTeam { flex: 1 1 40%; min-width: 130px; min-height: 220px; padding: 1vh 1vw; }
+  .tieMonster { width: 28vw; height: 22vh; min-width: 100px; min-height: 100px; }
+}
+
+</style>
+</head>
+<body>
+<div class="container" id="game">
+  <header class="quizNavigation"><button class="showQuestion" id="showQuestion">SHOW QUESTION</button></header>
+  <section class="leftSide">
+    <div class="teamPanel fire" data-team="fire"><div class="teamInfo"><div class="teamTitle">Team Fire</div><div class="teamPoints">0</div></div><div class="monster" style="background-image:url('images/fire/starter1.png')"></div></div>
+    <div class="teamPanel electricity" data-team="electricity"><div class="teamInfo"><div class="teamTitle">Team Electricity</div><div class="teamPoints">0</div></div><div class="monster" style="background-image:url('images/electricity/starter1.png')"></div></div>
+  </section>
+  <main class="mainGrid" id="board"></main>
+  <section class="rightSide">
+    <div class="teamPanel water" data-team="water"><div class="teamInfo"><div class="teamTitle">Team Water</div><div class="teamPoints">0</div></div><div class="monster" style="background-image:url('images/water/starter1.png')"></div></div>
+    <div class="teamPanel grass" data-team="grass"><div class="teamInfo"><div class="teamTitle">Team Grass</div><div class="teamPoints">0</div></div><div class="monster" style="background-image:url('images/grass/starter1.png')"></div></div>
+  </section>
+</div>
+<div class="controls left"><button class="controlButton questionNumber" id="questionNumber" title="Go back one question">1</button></div>
+<div class="controls right"><button class="controlButton" id="endGameButton">END GAME</button><button class="controlButton" id="undoButton" disabled>UNDO</button></div>
+<div class="endGameOverlay" id="endGameOverlay" hidden></div>
+<div class="backdrop" id="backdrop" hidden><section class="modal" role="dialog" aria-modal="true"><div class="questionText" id="questionText"></div><div class="answerArea"><button class="answerReveal" id="answerReveal">SHOW ANSWER</button></div></section></div>
+<script>
+'use strict';
+const teams = ['fire', 'water', 'grass', 'electricity'];
+const teamBackgrounds = {
+  fire: "url('images/backgrounds/fireBackground.gif')",
+  water: "url('images/backgrounds/waterBackground.gif')",
+  grass: "url('images/backgrounds/grassBackground.gif')",
+  electricity: "url('images/backgrounds/electricityBackground.gif')"
+};
+const questions = [
+  { question: 'Have you ever seen Japanese anime?', sentenceCount: 2, answer: null },
+  { question: 'Have you ever been abroad?', sentenceCount: 2, answer: null },
+  { question: 'What do you like to do in your free time?', sentenceCount: 2, answer: null },
+  { question: 'What can you do to make your classmates happy?', sentenceCount: 1, answer: null },
+  { question: 'What makes you happy?', sentenceCount: 1, answer: null },
+  { question: 'Do you have any pets?', sentenceCount: 2, answer: null },
+  { question: 'What is your future course after graduation?', sentenceCount: 2, answer: null },
+  { question: 'What do you want for your birthday?', sentenceCount: 2, answer: null },
+  { question: 'Tell me about your best friend. How long have you known each other?', sentenceCount: 2, answer: null },
+  { question: 'What is your dream? How long have you had it?', sentenceCount: 2, answer: null },
+  { question: 'Is it interesting for you to study science?', sentenceCount: 2, answer: null },
+  { question: 'What do you want your friends to do for your birthday?', sentenceCount: 1, answer: null },
+  { question: 'Do you like animals?', sentenceCount: 3, answer: null },
+  { question: 'What surprised you recently?', sentenceCount: 1, answer: null },
+  { question: 'What is the most important thing for you?', sentenceCount: 1, answer: null },
+  { question: 'Have you seen any movies recently?', sentenceCount: 2, answer: null },
+  { question: 'What was your childhood dream?', sentenceCount: 1, answer: null },
+  { question: 'Has your family prepared for a disaster?', sentenceCount: 2, answer: null },
+  { question: 'What do you do when there is an earthquake?', sentenceCount: 1, answer: null },
+  { question: 'What kind of person do you want to be in the future?', sentenceCount: 1, answer: null },
+  { question: 'Who is Doraemon?', sentenceCount: 1, answer: null },
+  { question: 'Is there someone who has influenced your life the most?', sentenceCount: 3, answer: null },
+  { question: 'What symbolizes Japan?', sentenceCount: 3, answer: null },
+  { question: 'If you had a time machine, which would you like to go to, future or the past?', sentenceCount: 2, answer: null },
+  { question: 'If you were a millionaire, what would you do?', sentenceCount: 2, answer: null }
+];
+const attackQuestions = [
+  { question: "When is Richard's birthday?", answer: "It's July 11th." },
+  { question: 'What animal does Richard like?', answer: 'He likes penguins.' },
+  { question: 'What food does Richard like?', answer: 'He likes pizza.' }
+];
+// Shuffle a copy so the original editable question list remains in its written order.
+for (let i = questions.length - 1; i > 0; i--) {
+  const j = Math.floor(Math.random() * (i + 1));
+  [questions[i], questions[j]] = [questions[j], questions[i]];
+}
+const boardEl = document.getElementById('board');
+const gameEl = document.getElementById('game');
+const questionButton = document.getElementById('showQuestion');
+const questionNumberButton = document.getElementById('questionNumber');
+const undoButton = document.getElementById('undoButton');
+const endGameButton = document.getElementById('endGameButton');
+const endGameOverlay = document.getElementById('endGameOverlay');
+const backdrop = document.getElementById('backdrop');
+const questionText = document.getElementById('questionText');
+const answerReveal = document.getElementById('answerReveal');
+const teamPanels = [...document.querySelectorAll('.teamPanel')];
+let activeTeam = null;
+let questionIndex = 0;
+let attackIndex = 0;
+let currentQuestion = null;
+let currentAnswer = '';
+let attackReady = false;
+let attackBannerPending = false;
+let attackBannerTimer = null;
+let attackBannerEl = null;
+let board = Array.from({length:25}, (_, i) => ({ id:i+1, owner:null, available:i===12 }));
+let undoStack = [];
+let isReplaying = false;
+let gameEnded = false;
+const evolutionTimers = {};
+const evolutionTokens = { fire:0, water:0, grass:0, electricity:0 };
+const desiredStages = { fire:1, water:1, grass:1, electricity:1 };
+const stages = { fire:1, water:1, grass:1, electricity:1 };
+
+function snapshot() {
+  return { board: board.map(cell => ({...cell})), activeTeam, attackReady };
+}
+function saveUndo() { undoStack.push(snapshot()); undoButton.disabled = false; }
+function restoreSnapshot(state) {
+  if (attackBannerTimer) clearTimeout(attackBannerTimer);
+  attackBannerTimer = null;
+  attackBannerPending = false;
+  closeAttackBanner();
+  board = state.board.map(cell => ({...cell}));
+  activeTeam = state.activeTeam;
+  attackReady = Boolean(state.attackReady);
+  applyActiveTeam();
+  recalculateAvailability();
+  renderBoard();
+  updateScoresAndEvolution();
+  updateQuestionControls();
+}
+undoButton.addEventListener('click', () => {
+  if (!undoStack.length) return;
+  restoreSnapshot(undoStack.pop());
+  undoButton.disabled = undoStack.length === 0;
+});
+
+teamPanels.forEach(panel => panel.addEventListener('click', () => {
+  activeTeam = panel.dataset.team;
+  applyActiveTeam();
+  recalculateAvailability();
+  renderBoard();
+}));
+function applyActiveTeam() {
+  if (activeTeam) {
+    gameEl.style.backgroundColor = ({fire:'salmon', water:'lightblue', grass:'lightgreen', electricity:'#FFAA1D'})[activeTeam];
+    gameEl.style.backgroundImage = teamBackgrounds[activeTeam];
+  } else {
+    gameEl.style.backgroundImage = 'none';
+    gameEl.style.backgroundColor = '#777';
+  }
+  updateTeamSelection();
+}
+function updateTeamSelection() {
+  teamPanels.forEach(panel => panel.classList.toggle('selected', panel.dataset.team === activeTeam));
+}
+function recalculateAvailability() {
+  board.forEach(cell => cell.available = false);
+  board[12].available = true;
+
+  // Any occupied square can make its orthogonal neighbors available,
+  // regardless of which team owns that occupied square.
+  board.forEach(cell => {
+    if (!cell.owner) return;
+
+    const row = Math.floor((cell.id-1)/5), col = (cell.id-1)%5;
+    for (const [dr,dc] of [[-1,0],[1,0],[0,-1],[0,1]]) {
+      const r=row+dr, c=col+dc;
+      if (r>=0 && r<5 && c>=0 && c<5) {
+        const neighbor=board[r*5+c];
+
+        // Empty squares and opponents' squares are available.
+        // A square already owned by the selected team is not.
+        if (!activeTeam || neighbor.owner !== activeTeam) {
+          neighbor.available=true;
+        }
+      }
+    }
+  });
+}
+function capturedLine(startIndex, dr, dc, team) {
+  const line=[]; let r=Math.floor(startIndex/5)+dr, c=startIndex%5+dc;
+  while (r>=0 && r<5 && c>=0 && c<5) {
+    const idx=r*5+c, owner=board[idx].owner;
+    if (!owner) return [];
+    if (owner===team) return line.length ? line : [];
+    line.push(idx); r+=dr; c+=dc;
+  }
+  return [];
+}
+function placeSquare(index) {
+  if (!activeTeam) return;
+  const cell=board[index];
+  if (!cell.available) return;
+  saveUndo();
+
+  const directlyCaptured = Boolean(cell.owner && cell.owner !== activeTeam);
+  const captured = new Set();
+  cell.owner=activeTeam;
+
+  // Capturing continues to check straight lines in all eight directions.
+  for (let dr=-1; dr<=1; dr++) for (let dc=-1; dc<=1; dc++) {
+    if (!dr && !dc) continue;
+    capturedLine(index,dr,dc,activeTeam).forEach(i => captured.add(i));
+  }
+
+  const enemyTargets = directlyCaptured ? [index] : [];
+  captured.forEach(i => {
+    const previousOwner = board[i].owner;
+    if (previousOwner && previousOwner !== activeTeam) {
+      enemyTargets.push(i);
+      board[i].owner=activeTeam;
+    }
+  });
+
+  recalculateAvailability();
+  renderBoard();
+  updateScoresAndEvolution();
+  if (enemyTargets.length) animateTeamAttack(activeTeam, enemyTargets);
+
+  // Wait for a square to be taken after regular questions 8, 16, or 25.
+  const shouldTriggerAttack =
+    (questionIndex===8 && attackIndex===0) ||
+    (questionIndex===16 && attackIndex===1) ||
+    (questionIndex===25 && attackIndex===2);
+  if (shouldTriggerAttack && !attackReady) {
+    attackReady = true;
+    attackBannerPending = true;
+    updateQuestionControls();
+    attackBannerTimer = setTimeout(() => {
+      attackBannerTimer = null;
+      attackBannerPending = false;
+      if (attackReady) showAttackBanner();
+      updateQuestionControls();
+    }, 2000);
+  }
+}
+function renderBoard() {
+  boardEl.innerHTML='';
+  board.forEach((cell,index) => {
+    const square=document.createElement('div');
+    square.className='gridItem '+(cell.available?'available':'unavailable');
+    if (cell.owner) {
+      square.style.backgroundColor=({fire:'red',water:'blue',grass:'green',electricity:'yellow'})[cell.owner];
+      square.style.backgroundImage=`url('images/${cell.owner}/${cell.id}.png')`;
+    } else if (cell.available) {
+      square.style.backgroundColor='#ddd';
+      const number=document.createElement('span'); number.className='gridItemId'; number.textContent=cell.id; square.appendChild(number);
+    }
+    if (cell.available) square.addEventListener('click',()=>placeSquare(index));
+    boardEl.appendChild(square);
+  });
+}
+function updateScoresAndEvolution() {
+  teams.forEach(team => {
+    const count=board.filter(cell=>cell.owner===team).length;
+    const panel=document.querySelector(`.teamPanel.${team}`);
+    panel.querySelector('.teamPoints').textContent=count;
+    const stage=count>=11?3:count>=5?2:1;
+    setMonsterStage(team,stage);
+  });
+}
+function clearEvolutionVisual(team) {
+  const monster=document.querySelector(`.teamPanel.${team} .monster`);
+  if (!monster) return;
+  monster.classList.remove('evolving','evolution-burst');
+  monster.querySelectorAll('.evolutionCurrent,.evolutionNext').forEach(image=>image.remove());
+}
+function finishEvolutionStep(team, token, nextStage) {
+  if (evolutionTokens[team] !== token) return;
+  const monster=document.querySelector(`.teamPanel.${team} .monster`);
+  if (!monster) return;
+
+  monster.style.backgroundImage=`url('images/${team}/starter${nextStage}.png')`;
+  clearEvolutionVisual(team);
+  stages[team]=nextStage;
+  evolutionTimers[team]=null;
+
+  if (stages[team] < desiredStages[team]) {
+    startEvolutionStep(team);
+  }
+}
+function startEvolutionStep(team) {
+  if (evolutionTimers[team]) clearTimeout(evolutionTimers[team]);
+  const token=evolutionTokens[team];
+  const fromStage=stages[team];
+  const toStage=fromStage+1;
+  if (toStage > desiredStages[team]) return;
+
+  const monster=document.querySelector(`.teamPanel.${team} .monster`);
+  if (!monster) return;
+
+  clearEvolutionVisual(team);
+  monster.style.backgroundImage='none';
+
+  const currentImage=document.createElement('img');
+  currentImage.className='evolutionCurrent';
+  currentImage.alt='';
+  currentImage.draggable=false;
+  currentImage.src=`images/${team}/starter${fromStage}.png`;
+
+  const nextImage=document.createElement('img');
+  nextImage.className='evolutionNext';
+  nextImage.alt='';
+  nextImage.draggable=false;
+  nextImage.src=`images/${team}/starter${toStage}.png`;
+  monster.append(currentImage,nextImage);
+  monster.classList.add('evolving');
+
+  // Alternate the old and new forms, then trigger the elemental burst.
+  evolutionTimers[team]=setTimeout(()=>{
+    if (evolutionTokens[team] !== token) return;
+    monster.classList.remove('evolving');
+    monster.classList.add('evolution-burst');
+  },1200);
+
+  // Total transformation time is about 2.6 seconds.
+  evolutionTimers[team]=setTimeout(()=>{
+    finishEvolutionStep(team,token,toStage);
+  },2600);
+}
+function setMonsterStage(team,stage) {
+  const monster=document.querySelector(`.teamPanel.${team} .monster`);
+  if (!monster) return;
+
+  // Evolution is permanent for the rest of the game: only raise the team's
+  // highest attained stage, never lower it when the team loses squares.
+  desiredStages[team]=Math.max(desiredStages[team],stage);
+
+  if (desiredStages[team] > stages[team] && !evolutionTimers[team]) {
+    evolutionTokens[team]++;
+    startEvolutionStep(team);
+  }
+}
+function isNextQuestionAttack() {
+  return (questionIndex===8 && attackIndex===0) ||
+         (questionIndex===16 && attackIndex===1) ||
+         (questionIndex===25 && attackIndex===2);
+}
+function updateQuestionControls() {
+  questionNumberButton.textContent=String(Math.min(questionIndex+1,26));
+  const nextIsAttack=isNextQuestionAttack();
+  questionButton.disabled=attackBannerPending ||
+    (questionIndex>=25 && attackIndex>=3) || (nextIsAttack && !attackReady);
+  questionButton.classList.toggle('attackReady',nextIsAttack && attackReady);
+  questionButton.textContent=attackBannerPending ? 'GET READY...' :
+    (nextIsAttack && !attackReady ? 'TAKE A SQUARE FIRST' :
+    (nextIsAttack ? 'SHOW ATTACK QUESTION' : 'SHOW QUESTION'));
+}
+function nextQuestion() {
+  if (attackBannerEl || attackBannerPending) return;
+  const isAttack=isNextQuestionAttack();
+  if (isAttack && !attackReady) return;
+
+  if (isAttack) {
+    currentQuestion=attackQuestions[attackIndex++];
+    attackReady=false;
+  } else if (questionIndex<questions.length) {
+    currentQuestion=questions[questionIndex++];
+  } else return;
+
+  currentAnswer=currentQuestion.answer;
+  questionText.textContent=currentQuestion.sentenceCount
+    ? `${currentQuestion.question} ${currentQuestion.sentenceCount}`
+    : currentQuestion.question;
+  answerReveal.disabled=!currentQuestion.answer;
+  answerReveal.textContent=currentQuestion.answer ? 'SHOW ANSWER' : 'NO ANSWER SET';
+  backdrop.hidden=false;
+  updateQuestionControls();
+}
+questionButton.addEventListener('click',nextQuestion);
+questionNumberButton.addEventListener('click',()=>{
+  if (questionIndex<=0) return;
+  questionIndex--;
+  attackIndex=[8,16,25].filter(boundary=>questionIndex>boundary).length;
+  attackReady=false;
+  attackBannerPending=false;
+  if (attackBannerTimer) clearTimeout(attackBannerTimer);
+  attackBannerTimer=null;
+  closeAttackBanner();
+  updateQuestionControls();
+});
+answerReveal.addEventListener('click',()=>{
+  if (currentAnswer) answerReveal.textContent=currentAnswer;
+});
+backdrop.addEventListener('click',event=>{ if(event.target===backdrop) backdrop.hidden=true; });
+
+function showAttackBanner() {
+  closeAttackBanner();
+  const banner=document.createElement('div');
+  banner.className='attackBanner';
+  banner.setAttribute('role','dialog');
+  banner.setAttribute('aria-modal','true');
+  banner.innerHTML = `<div class="attackBannerCard">
+    <div class="attackBannerTitle">ATTACK CHANCE!</div>
+    <button class="attackBannerContinue" type="button">CONTINUE</button>
+  </div>`;
+  document.body.appendChild(banner);
+  attackBannerEl=banner;
+  banner.querySelector('.attackBannerContinue').addEventListener('click', closeAttackBanner);
+  banner.addEventListener('click', event => {
+    if (event.target===banner) closeAttackBanner();
+  });
+}
+function closeAttackBanner() {
+  if (attackBannerEl) {
+    attackBannerEl.remove();
+    attackBannerEl=null;
+  }
+}
+
+function animateTeamAttack(team, targetIndexes) {
+  const source = document.querySelector(`.teamPanel.${team} .monster`);
+  if (!source) return;
+  const sourceRect = source.getBoundingClientRect();
+  const startX = sourceRect.left + sourceRect.width/2;
+  const startY = sourceRect.top + sourceRect.height/2;
+  const boardSquares = [...boardEl.children];
+
+  targetIndexes.forEach((targetIndex, targetOrder) => {
+    const target = boardSquares[targetIndex];
+    if (!target) return;
+    const rect = target.getBoundingClientRect();
+    const endX = rect.left + rect.width/2;
+    const endY = rect.top + rect.height/2;
+    const dx = endX-startX, dy = endY-startY;
+    const count = team==='water' ? 3 : (team==='electricity' ? 2 : 1);
+    for (let n=0; n<count; n++) {
+      const projectile=document.createElement('div');
+      projectile.className=`attackProjectile ${team}`;
+      if (team==='fire') projectile.textContent='🔥';
+      else if (team==='grass') projectile.textContent='🍃';
+      else if (team==='electricity') projectile.textContent='⚡';
+      projectile.style.left=`${startX + (n-(count-1)/2)*10}px`;
+      projectile.style.top=`${startY + (n-(count-1)/2)*8}px`;
+      projectile.style.setProperty('--dx',`${dx}px`);
+      projectile.style.setProperty('--dy',`${dy}px`);
+      projectile.style.animationDelay=`${targetOrder*100+n*75}ms`;
+      document.body.appendChild(projectile);
+      projectile.addEventListener('animationend',()=>projectile.remove(),{once:true});
+    }
+    target.classList.add('hitFlash');
+    setTimeout(()=>target.classList.remove('hitFlash'),650);
+  });
+}
+
+function waitForReplay(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+function countOwners(stateBoard) {
+  const counts = Object.fromEntries(teams.map(team => [team, 0]));
+  stateBoard.forEach(cell => { if (cell.owner) counts[cell.owner]++; });
+  return counts;
+}
+function replayAttackAnimations(previousBoard, nextBoard) {
+  const changedByTeam = {};
+  teams.forEach(team => changedByTeam[team] = []);
+  nextBoard.forEach((cell, index) => {
+    const oldOwner = previousBoard[index]?.owner || null;
+    if (cell.owner && cell.owner !== oldOwner) changedByTeam[cell.owner].push(index);
+  });
+  teams.forEach(team => {
+    if (changedByTeam[team].length) animateTeamAttack(team, changedByTeam[team]);
+  });
+}
+function renderReplaySnapshot(state) {
+  board = state.board.map(cell => ({...cell}));
+  activeTeam = state.activeTeam;
+  applyActiveTeam();
+  recalculateAvailability();
+  renderBoard();
+  updateScoresAndEvolution();
+}
+async function endGameReplay() {
+  if (isReplaying || gameEnded) return;
+  if (attackBannerTimer) clearTimeout(attackBannerTimer);
+  attackBannerTimer = null;
+  attackBannerPending = false;
+  closeAttackBanner();
+  backdrop.hidden = true;
+
+  isReplaying = true;
+  endGameButton.disabled = true;
+  undoButton.disabled = true;
+  questionButton.disabled = true;
+  teamPanels.forEach(panel => panel.style.pointerEvents = 'none');
+
+  // undoStack stores the board immediately before each move; the current
+  // board supplies the final state after the last move.
+  const replayStates = [...undoStack.map(state => ({
+    board: state.board.map(cell => ({...cell})),
+    activeTeam: state.activeTeam,
+    attackReady: state.attackReady
+  })), snapshot()];
+
+  let previousBoard = replayStates[0]?.board || board.map(cell => ({...cell}));
+  if (replayStates.length) {
+    renderReplaySnapshot(replayStates[0]);
+    await waitForReplay(650);
+  }
+
+  for (let i = 1; i < replayStates.length; i++) {
+    const state = replayStates[i];
+    renderReplaySnapshot(state);
+    replayAttackAnimations(previousBoard, state.board);
+    previousBoard = state.board.map(cell => ({...cell}));
+    await waitForReplay(950);
+  }
+
+  // Leave the completed board visible briefly before the winner screen takes over.
+  await waitForReplay(900);
+  const counts = countOwners(board);
+  const highest = Math.max(...Object.values(counts));
+  const winners = teams.filter(team => counts[team] === highest && highest > 0);
+
+  gameEnded = true;
+  isReplaying = false;
+  const winner = winners.length === 1 ? winners[0] : null;
+  const winnerNames = {
+    fire: 'RED TEAM WINS!',
+    water: 'BLUE TEAM WINS!',
+    grass: 'GREEN TEAM WINS!',
+    electricity: 'YELLOW TEAM WINS!'
+  };
+  const winBackgrounds = {
+    fire: 'radial-gradient(ellipse at center, #ff8b00, #b20c00 72%, #260000)',
+    water: 'radial-gradient(ellipse at center, #65dcff, #0753b5 72%, #00102d)',
+    grass: 'radial-gradient(ellipse at center, #8bea62, #17652a 72%, #06210b)',
+    electricity: 'radial-gradient(ellipse at center, #fff28a, #d49b00 72%, #3b2700)'
+  };
+
+  endGameOverlay.className = 'endGameOverlay' + (winner === 'fire' ? ' fireWin' : '');
+  if (winner) {
+    const count = counts[winner];
+    const stage = count > 14 ? 3 : count > 4 ? 2 : 1;
+    endGameOverlay.style.setProperty('--win-bg', winBackgrounds[winner]);
+    endGameOverlay.innerHTML = `
+      <div class="endGameContent">
+        <h1 class="endGameTitle">${winnerNames[winner]}</h1>
+        <div class="endGameMonster" style="background-image:url('images/${winner}/starter${stage}.png')"></div>
+        <div class="endGameScore">${count} SQUARES</div>
+      </div>`;
+  } else {
+    const teamDisplay = {
+      fire: { name: 'RED TEAM', accent: '#ff4b32', wash: 'rgba(220,35,15,.55)' },
+      water: { name: 'BLUE TEAM', accent: '#55caff', wash: 'rgba(0,125,220,.55)' },
+      grass: { name: 'GREEN TEAM', accent: '#76e45c', wash: 'rgba(35,165,55,.55)' },
+      electricity: { name: 'YELLOW TEAM', accent: '#ffe34f', wash: 'rgba(220,175,0,.55)' }
+    };
+    endGameOverlay.className = 'endGameOverlay tieWin';
+    endGameOverlay.style.setProperty('--win-bg', '#222');
+    endGameOverlay.innerHTML = `
+      <div class="tieContent">
+        <h1 class="tieTitle">IT'S A TIE!</h1>
+        <div class="tieTeams">
+          ${winners.map(team => {
+            const stage = counts[team] > 14 ? 3 : counts[team] > 4 ? 2 : 1;
+            const display = teamDisplay[team];
+            return `
+              <div class="tieTeam" style="--team-accent:${display.accent};--team-wash:${display.wash}">
+                <div class="tieTeamName">${display.name}</div>
+                <div class="tieMonster" style="background-image:url('images/${team}/starter${stage}.png')"></div>
+                <div class="tieScore">${counts[team]} SQUARES</div>
+              </div>`;
+          }).join('')}
+        </div>
+      </div>`;
+  }
+  endGameOverlay.hidden = false;
+}
+endGameButton.addEventListener('click', endGameReplay);
+
+renderBoard(); updateScoresAndEvolution(); updateQuestionControls();
+</script>
+</body>
+</html>
